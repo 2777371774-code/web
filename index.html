@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>经典电影档案馆</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+<style>
+  :root {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --primary: oklch(0.985 0 0);
+    --primary-foreground: oklch(0.145 0 0);
+    --secondary: oklch(0.205 0 0);
+    --muted: oklch(0.205 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --border: oklch(0.269 0 0);
+    --radius: 0.625rem;
+    --font-sans: 'Inter', system-ui, sans-serif;
+    --shadow-card-hover: 0 4px 12px rgba(0,0,0,0.4), 0 2px 4px rgba(0,0,0,0.3);
+  }
+  body {
+    font-family: var(--font-sans);
+    background: var(--background);
+    color: var(--foreground);
+    min-height: 100vh;
+    margin: 0;
+  }
+  .container { max-width: 1280px; margin: 0 auto; padding: 0 1.5rem; }
+  header {
+    position: sticky; top: 0; z-index: 50;
+    background: color-mix(in oklab, var(--background) 80%, transparent);
+    backdrop-filter: blur(16px) saturate(1.5);
+    border-bottom: 1px solid var(--border);
+  }
+  .search-box {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 0.625rem 1rem 0.625rem 2.75rem;
+    color: var(--foreground);
+    font-size: 0.875rem;
+    width: 100%;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  .search-box:focus {
+    border-color: oklch(0.5 0 0);
+    box-shadow: 0 0 0 2px oklch(0.3 0 0);
+  }
+  .search-box::placeholder { color: var(--muted-foreground); }
+  .movie-card {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    cursor: pointer;
+    animation: fadeIn 0.4s ease-out both;
+  }
+  .movie-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-card-hover);
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes overlayIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .modal-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    display: flex; align-items: center; justify-content: center;
+    padding: 1rem;
+    animation: overlayIn 0.25s ease-out;
+  }
+  .modal-content {
+    background: oklch(0.18 0 0);
+    border: 1px solid var(--border);
+    border-radius: calc(var(--radius) * 1.2);
+    max-width: 720px; width: 100%;
+    max-height: 90vh; overflow-y: auto;
+    animation: slideUp 0.3s ease-out;
+  }
+  .modal-content::-webkit-scrollbar { width: 6px; }
+  .modal-content::-webkit-scrollbar-track { background: transparent; }
+  .modal-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  .star { color: #fbbf24; }
+  .chip {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    background: oklch(0.25 0 0);
+    color: oklch(0.7 0 0);
+    border: 1px solid var(--border);
+  }
+  .empty-state {
+    text-align: center; padding: 4rem 2rem;
+    color: var(--muted-foreground);
+  }
+  @media (max-width: 640px) {
+    .container { padding: 0 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="py-3">
+  <div class="container flex items-center gap-4">
+    <div class="flex items-center gap-2 shrink-0">
+      <i data-lucide="clapperboard" class="w-6 h-6" style="color:#fbbf24"></i>
+      <h1 class="text-lg font-semibold tracking-tight hidden sm:block">经典电影档案馆</h1>
+    </div>
+    <div class="relative flex-1 max-w-md ml-auto">
+      <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4" style="color:var(--muted-foreground)"></i>
+      <input type="text" id="searchInput" class="search-box" placeholder="搜索片名、导演、类型…" aria-label="搜索电影">
+    </div>
+    <span id="countSpan" class="text-xs shrink-0" style="color:var(--muted-foreground)"></span>
+  </div>
+</header>
+
+<main class="container py-6">
+  <div id="movieGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4"></div>
+  <div id="emptyState" class="empty-state hidden">
+    <i data-lucide="film" class="w-12 h-12 mx-auto mb-3" style="color:var(--muted-foreground)"></i>
+    <p class="text-lg font-medium mb-1">没有找到匹配的电影</p>
+    <p class="text-sm">试试其他关键词</p>
+  </div>
+</main>
+
+<div id="modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-label="电影详情">
+  <div class="modal-content">
+    <div class="relative">
+      <button id="closeModal" class="absolute top-4 right-4 z-10 p-2 rounded-full" style="background:rgba(0,0,0,0.5);border:none;cursor:pointer" aria-label="关闭">
+        <i data-lucide="x" class="w-5 h-5" style="color:white"></i>
+      </button>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+lucide.createIcons();
+
+const movies = [
+  {"id":1,"title":"肖申克的救赎","title_en":"The Shawshank Redemption","year":1994,"rating":9.7,"director":"弗兰克·德拉邦特","genre":"剧情 / 犯罪","poster":"https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=400&h=600&fit=crop","description":"一个被冤枉的银行家安迪·杜弗兰被判终身监禁，在肖申克监狱中凭借智慧与毅力，用二十年时间挖隧道越狱，最终重获自由。","cast":"蒂姆·罗宾斯 / 摩根·弗里曼 / 鲍勃·冈顿","duration":"142分钟"},
+  {"id":2,"title":"霸王别姬","title_en":"Farewell My Concubine","year":1993,"rating":9.6,"director":"陈凯歌","genre":"剧情 / 爱情 / 同性","poster":"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=600&fit=crop","description":"段小楼与程蝶衣从小在京剧班学艺，历经半个世纪的沧桑变迁，两人纠缠的命运在时代洪流中走向悲剧。","cast":"张国荣 / 张丰毅 / 巩俐 / 葛优","duration":"171分钟"},
+  {"id":3,"title":"阿甘正传","title_en":"Forrest Gump","year":1994,"rating":9.5,"director":"罗伯特·泽米吉斯","genre":"剧情 / 爱情","poster":"https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400&h=600&fit=crop","description":"智商仅75的阿甘，凭着单纯善良和永不停歇的奔跑，意外参与了20世纪美国几乎所有重大历史事件。","cast":"汤姆·汉克斯 / 罗宾·怀特 / 加里·西尼斯","duration":"142分钟"},
+  {"id":4,"title":"泰坦尼克号","title_en":"Titanic","year":1997,"rating":9.4,"director":"詹姆斯·卡梅隆","genre":"剧情 / 爱情 / 灾难","poster":"https://images.unsplash.com/photo-1535016120720-40c646be5580?w=400&h=600&fit=crop","description":"1912年泰坦尼克号处女航中，穷画家杰克与贵族女孩罗丝跨越阶级的爱恋，在巨轮沉没的灾难中成为永恒。","cast":"莱昂纳多·迪卡普里奥 / 凯特·温丝莱特","duration":"194分钟"},
+  {"id":5,"title":"星际穿越","title_en":"Interstellar","year":2014,"rating":9.4,"director":"克里斯托弗·诺兰","genre":"科幻 / 冒险 / 剧情","poster":"https://images.unsplash.com/photo-1446776811953-b23d57bd21aa?w=400&h=600&fit=crop","description":"近未来地球濒临毁灭，前NASA宇航员库珀穿越虫洞寻找人类新家园，在引力异常与时间膨胀中与女儿展开跨越时空的救赎。","cast":"马修·麦康纳 / 安妮·海瑟薇 / 杰西卡·查斯坦","duration":"169分钟"},
+  {"id":6,"title":"千与千寻","title_en":"Spirited Away","year":2001,"rating":9.4,"director":"宫崎骏","genre":"动画 / 奇幻 / 冒险","poster":"https://images.unsplash.com/photo-1518895949257-7621c3c786d7?w=400&h=600&fit=crop","description":"十岁女孩千寻误入神灵世界，为了拯救变成猪的父母，她在汤屋工作冒险，在成长中找回自己的名字。","cast":"柊瑠美 / 入野自由 / 夏木真理","duration":"125分钟"},
+  {"id":7,"title":"辛德勒的名单","title_en":"Schindler's List","year":1993,"rating":9.5,"director":"史蒂文·斯皮尔伯格","genre":"剧情 / 历史 / 战争","poster":"https://images.unsplash.com/photo-1580651315530-69c8e0026377?w=400&h=600&fit=crop","description":"二战期间，德国商人辛德勒目睹纳粹对犹太人的残酷屠杀，倾尽家财拯救了1100多名犹太人的生命。","cast":"连姆·尼森 / 本·金斯利 / 拉尔夫·费因斯","duration":"195分钟"},
+  {"id":8,"title":"盗梦空间","title_en":"Inception","year":2010,"rating":9.3,"director":"克里斯托弗·诺兰","genre":"科幻 / 悬疑 / 动作","poster":"https://images.unsplash.com/photo-1536240478700-b869070f9279?w=400&h=600&fit=crop","description":"造梦师柯布率领团队进入他人梦境植入意念，在多层梦境嵌套中与亡妻的投影搏斗，最终面对陀螺是否停止的终极疑问。","cast":"莱昂纳多·迪卡普里奥 / 约瑟夫·戈登-莱维特 / 汤姆·哈迪","duration":"148分钟"},
+  {"id":9,"title":"忠犬八公的故事","title_en":"Hachi: A Dog's Tale","year":2009,"rating":9.4,"director":"拉斯·霍尔斯道姆","genre":"剧情 / 家庭","poster":"https://images.unsplash.com/photo-1548199973-03cce0bbc87b?w=400&h=600&fit=crop","description":"大学教授帕克收养了一只秋田犬取名八公，每天在车站送接主人。教授猝逝后，八公依旧每日在车站等待主人归来，直至生命终结。","cast":"理查·基尔 / 萨拉·罗默尔 / 琼·艾伦","duration":"93分钟"},
+  {"id":10,"title":"楚门的世界","title_en":"The Truman Show","year":1998,"rating":9.3,"director":"彼得·威尔","genre":"剧情 / 科幻 / 喜剧","poster":"https://images.unsplash.com/photo-1495020689067-958852a7765e?w=400&h=600&fit=crop","description":"楚门从出生起就活在一场全球直播的真人秀中，所有亲人和朋友都是演员。当他发现真相后，毅然驾船驶向未知的出口。","cast":"金·凯瑞 / 劳拉·琳妮 / 艾德·哈里斯","duration":"103分钟"},
+  {"id":11,"title":"海上钢琴师","title_en":"The Legend of 1900","year":1998,"rating":9.3,"director":"朱塞佩·托纳多雷","genre":"剧情 / 音乐","poster":"https://images.unsplash.com/photo-1511379938547-c1f69419868d?w=400&h=600&fit=crop","description":"1900年，一个弃婴在远洋客轮上成长为天才钢琴师，他一生从未踏上陆地，用琴声讲述着大海的故事，最终与巨轮一起沉没。","cast":"蒂姆·罗斯 / 普路特·泰勒·文斯 / 比尔·努恩","duration":"165分钟"},
+  {"id":12,"title":"大话西游之大圣娶亲","title_en":"A Chinese Odyssey Part Two","year":1995,"rating":9.2,"director":"刘镇伟","genre":"喜剧 / 爱情 / 奇幻","poster":"https://images.unsplash.com/photo-1598899134739-24c46f58b8c0?w=400&h=600&fit=crop","description":"至尊宝为救紫霞仙子穿越时空，最终戴上金箍成为孙悟空。'我猜中了开头，却猜不中这结局'成为华语电影最经典台词之一。","cast":"周星驰 / 朱茵 / 吴孟达 / 莫文蔚","duration":"99分钟"},
+  {"id":13,"title":"蝙蝠侠：黑暗骑士","title_en":"The Dark Knight","year":2008,"rating":9.2,"director":"克里斯托弗·诺兰","genre":"动作 / 科幻 / 犯罪","poster":"https://images.unsplash.com/photo-1509347528160-9a9e33742cdb?w=400&h=600&fit=crop","description":"蝙蝠侠面对史上最疯狂的对手——小丑。在混乱与秩序的较量中，哈维·丹特堕落成双面人，蝙蝠侠背负黑暗之名守护哥谭。","cast":"克里斯蒂安·贝尔 / 希斯·莱杰 / 艾伦·艾克哈特","duration":"152分钟"},
+  {"id":14,"title":"活着","title_en":"To Live","year":1994,"rating":9.3,"director":"张艺谋","genre":"剧情 / 历史 / 家庭","poster":"https://images.unsplash.com/photo-1605728240246-f549d0e4534e?w=400&h=600&fit=crop","description":"福贵从纨绔子弟到家破人亡，历经内战、大跃进、文革，在一次次失去中体会'活着'二字的分量。","cast":"葛优 / 巩俐 / 姜武 / 牛犇","duration":"132分钟"},
+  {"id":15,"title":"控方证人","title_en":"Witness for the Prosecution","year":1957,"rating":9.6,"director":"比利·怀尔德","genre":"剧情 / 悬疑 / 犯罪","poster":"https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=600&fit=crop","description":"伦敦著名律师威尔弗雷德为涉嫌谋杀富婆的沃尔辩护，妻子克里斯汀出庭为控方作证，庭审中反转再反转，结局令人瞠目结舌。","cast":"泰隆·鲍华 / 玛琳·黛德丽 / 查尔斯·劳顿","duration":"116分钟"}
+];
+
+let filtered = [...movies];
+
+function render(list) {
+  const grid = document.getElementById('movieGrid');
+  const empty = document.getElementById('emptyState');
+  const count = document.getElementById('countSpan');
+
+  if (list.length === 0) {
+    grid.innerHTML = '';
+    empty.classList.remove('hidden');
+    count.textContent = '';
+    return;
+  }
+  empty.classList.add('hidden');
+  count.textContent = list.length + ' 部电影';
+
+  grid.innerHTML = list.map((m, i) => `
+    <div class="movie-card" style="animation-delay:${i * 0.04}s" data-id="${m.id}">
+      <div class="aspect-[2/3] overflow-hidden bg-cover bg-center" style="background-image:url('${m.poster}');background-size:cover"></div>
+      <div class="p-3.5">
+        <h3 class="font-semibold text-sm leading-tight mb-1.5 line-clamp-2">${m.title}</h3>
+        <div class="flex items-center gap-2 text-xs" style="color:var(--muted-foreground)">
+          <span class="flex items-center gap-0.5"><i data-lucide="star" class="w-3 h-3 star"></i>${m.rating}</span>
+          <span>${m.year}</span>
+        </div>
+        <div class="flex flex-wrap gap-1 mt-2">
+          ${m.genre.split(' / ').slice(0, 2).map(g => `<span class="chip">${g}</span>`).join('')}
+        </div>
+      </div>
+    </div>
+  `).join('');
+
+  grid.querySelectorAll('.movie-card').forEach(el => {
+    el.addEventListener('click', () => {
+      const id = parseInt(el.dataset.id);
+      const movie = list.find(m => m.id === id);
+      if (movie) showDetail(movie);
+    });
+  });
+
+  lucide.createIcons();
+}
+
+function showDetail(movie) {
+  const body = document.getElementById('modalBody');
+  body.innerHTML = `
+    <div class="flex flex-col md:flex-row">
+      <div class="md:w-56 shrink-0">
+        <img src="${movie.poster}" alt="${movie.title}" class="w-full h-64 md:h-full object-cover">
+      </div>
+      <div class="p-6 flex-1">
+        <div class="flex items-start justify-between gap-3 mb-1">
+          <h2 class="text-xl font-bold leading-tight">${movie.title}</h2>
+        </div>
+        <p class="text-sm mb-4" style="color:var(--muted-foreground)">${movie.title_en}</p>
+        <div class="flex flex-wrap items-center gap-3 mb-4">
+          <span class="flex items-center gap-1 text-sm font-medium"><i data-lucide="star" class="w-4 h-4 star"></i>${movie.rating}</span>
+          <span class="text-sm" style="color:var(--muted-foreground)">${movie.year}</span>
+          <span class="text-sm" style="color:var(--muted-foreground)">${movie.duration}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5 mb-5">${movie.genre.split(' / ').map(g => `<span class="chip">${g}</span>`).join('')}</div>
+        <div class="mb-4">
+          <p class="text-xs font-medium uppercase tracking-wider mb-1" style="color:var(--muted-foreground)">导演</p>
+          <p class="text-sm">${movie.director}</p>
+        </div>
+        <div class="mb-4">
+          <p class="text-xs font-medium uppercase tracking-wider mb-1" style="color:var(--muted-foreground)">主演</p>
+          <p class="text-sm">${movie.cast}</p>
+        </div>
+        <div>
+          <p class="text-xs font-medium uppercase tracking-wider mb-1" style="color:var(--muted-foreground)">简介</p>
+          <p class="text-sm leading-relaxed" style="color:color-mix(in oklab, var(--foreground) 80%, transparent)">${movie.description}</p>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('modal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  lucide.createIcons();
+}
+
+document.getElementById('closeModal').addEventListener('click', () => {
+  document.getElementById('modal').classList.add('hidden');
+  document.body.style.overflow = '';
+});
+
+document.getElementById('modal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) {
+    document.getElementById('modal').classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.getElementById('modal').classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+});
+
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  if (!q) {
+    filtered = [...movies];
+  } else {
+    filtered = movies.filter(m =>
+      m.title.toLowerCase().includes(q) ||
+      m.title_en.toLowerCase().includes(q) ||
+      m.director.toLowerCase().includes(q) ||
+      m.genre.toLowerCase().includes(q)
+    );
+  }
+  render(filtered);
+});
+
+render(movies);
+</script>
+</body>
+</html>
